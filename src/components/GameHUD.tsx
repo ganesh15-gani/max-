@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play, Volume2, VolumeX, Home } from 'lucide-react';
 import { DialogueEvent, HudSnapshot } from '../game/GameScene';
 import { POWERUP_INFO } from '../game/PowerUps';
@@ -22,6 +22,14 @@ function formatTimer(totalSec: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+function directionLabel(dx: number, dy: number): string | null {
+  if (dy < 0) return '⬆️ UP';
+  if (dy > 0) return '⬇️ DOWN';
+  if (dx < 0) return '⬅️ LEFT';
+  if (dx > 0) return '➡️ RIGHT';
+  return null;
+}
+
 export const GameHUD: React.FC<GameHUDProps> = ({
   hud,
   dialogue,
@@ -34,6 +42,100 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onTouchDir,
 }) => {
   const minimapRef = useRef<HTMLCanvasElement | null>(null);
+  const [swipeIndicator, setSwipeIndicator] = useState<string | null>(null);
+
+  // Mobile-only swipe gesture controls (Up, Left, Down, Right)
+  useEffect(() => {
+    if (paused) {
+      onTouchDir(0, 0);
+      setSwipeIndicator(null);
+      return;
+    }
+
+    let activeTouchId: number | null = null;
+    let originX = 0;
+    let originY = 0;
+    let startTime = 0;
+    let movedEnough = false;
+    let currentDir = { x: 0, y: 0 };
+
+    const isMobileTouchView = () =>
+      window.innerWidth <= 1024 ||
+      window.matchMedia('(pointer: coarse)').matches;
+
+    const findTouch = (list: TouchList, id: number): Touch | null => {
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].identifier === id) return list[i];
+      }
+      return null;
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (!isMobileTouchView() || activeTouchId !== null) return;
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest('button, .hud-panel, .overlay-screen')) return;
+      const touch = e.changedTouches[0];
+      if (!touch) return;
+
+      activeTouchId = touch.identifier;
+      originX = touch.clientX;
+      originY = touch.clientY;
+      startTime = performance.now();
+      movedEnough = false;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (activeTouchId === null) return;
+      const touch = findTouch(e.touches, activeTouchId);
+      if (!touch) return;
+
+      const dx = touch.clientX - originX;
+      const dy = touch.clientY - originY;
+      if (Math.hypot(dx, dy) < 16) return;
+
+      movedEnough = true;
+      const dirX = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : -1) : 0;
+      const dirY = Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? 1 : -1) : 0;
+
+      if (dirX !== currentDir.x || dirY !== currentDir.y) {
+        currentDir = { x: dirX, y: dirY };
+        onTouchDir(dirX, dirY);
+        setSwipeIndicator(directionLabel(dirX, dirY));
+      }
+
+      // Slide anchor so continuous corner turns work without lifting finger
+      originX = touch.clientX - dirX * 12;
+      originY = touch.clientY - dirY * 12;
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (activeTouchId === null) return;
+      const touch = findTouch(e.changedTouches, activeTouchId);
+      if (!touch) return;
+
+      activeTouchId = null;
+      const elapsed = performance.now() - startTime;
+
+      // Tap stops movement; quick flick (<300ms) keeps running; long drag stops on release
+      if (!movedEnough || elapsed >= 300) {
+        currentDir = { x: 0, y: 0 };
+        onTouchDir(0, 0);
+        setSwipeIndicator(null);
+      }
+    };
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onTouchEnd, { passive: true });
+
+    return () => {
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [paused, onTouchDir]);
 
   useEffect(() => {
     const canvas = minimapRef.current;
@@ -168,62 +270,9 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </div>
       )}
 
-      {/* Mobile / Touch Directional Pad */}
-      <div className="mobile-dpad" aria-label="Directional Controls">
-        <div />
-        <button
-          type="button"
-          className="dpad-btn"
-          onPointerDown={() => onTouchDir(0, -1)}
-          onPointerUp={() => onTouchDir(0, 0)}
-          onPointerLeave={() => onTouchDir(0, 0)}
-          onPointerCancel={() => onTouchDir(0, 0)}
-          aria-label="Move Up"
-        >
-          ▲
-        </button>
-        <div />
-        <button
-          type="button"
-          className="dpad-btn"
-          onPointerDown={() => onTouchDir(-1, 0)}
-          onPointerUp={() => onTouchDir(0, 0)}
-          onPointerLeave={() => onTouchDir(0, 0)}
-          onPointerCancel={() => onTouchDir(0, 0)}
-          aria-label="Move Left"
-        >
-          ◀
-        </button>
-        <div
-          className="dpad-btn"
-          style={{ opacity: 0.45, fontSize: '0.7rem', pointerEvents: 'none' }}
-        >
-          WASD
-        </div>
-        <button
-          type="button"
-          className="dpad-btn"
-          onPointerDown={() => onTouchDir(1, 0)}
-          onPointerUp={() => onTouchDir(0, 0)}
-          onPointerLeave={() => onTouchDir(0, 0)}
-          onPointerCancel={() => onTouchDir(0, 0)}
-          aria-label="Move Right"
-        >
-          ▶
-        </button>
-        <div />
-        <button
-          type="button"
-          className="dpad-btn"
-          onPointerDown={() => onTouchDir(0, 1)}
-          onPointerUp={() => onTouchDir(0, 0)}
-          onPointerLeave={() => onTouchDir(0, 0)}
-          onPointerCancel={() => onTouchDir(0, 0)}
-          aria-label="Move Down"
-        >
-          ▼
-        </button>
-        <div />
+      {/* Mobile-only swipe direction feedback pill (no on-screen buttons) */}
+      <div className="mobile-swipe-hint" aria-live="polite">
+        {swipeIndicator ?? '👆 Swipe ⬆️ ⬅️ ⬇️ ➡️ • Tap to Stop'}
       </div>
 
       {paused && (
@@ -243,7 +292,12 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               Maala Kukka is waiting outside the corner...
             </p>
             <div className="overlay-btn-row">
-              <button type="button" className="btn btn-play" style={{ gridColumn: 'unset' }} onClick={onTogglePause}>
+              <button
+                type="button"
+                className="btn btn-play"
+                style={{ gridColumn: 'unset' }}
+                onClick={onTogglePause}
+              >
                 <Play size={18} /> RESUME
               </button>
               <button type="button" className="btn btn-gold" onClick={onRestart}>

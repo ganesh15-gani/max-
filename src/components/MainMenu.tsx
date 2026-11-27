@@ -113,7 +113,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             <ul className="howto-list">
               <li>
                 <strong>Controls:</strong> Use <strong>W A S D</strong> or{' '}
-                <strong>Arrow Keys</strong> on desktop, or the on-screen D-pad on mobile!
+                <strong>Arrow Keys</strong> on desktop, or <strong>Swipe Up / Down / Left / Right</strong> on mobile!
               </li>
               <li>
                 <strong>Goal:</strong> Reach the glowing green <strong>EXIT 🚪</strong>{' '}

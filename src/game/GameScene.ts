@@ -199,15 +199,15 @@ export class GameScene extends Phaser.Scene {
 
     let zoom: number;
     if (w < 600) {
-      // Mobile: show ~8.5-10.5 tiles so sprites stay crisp and corridors readable
+      // Mobile: show ~8.5-10.5 tiles centered cleanly with full screen available
       const targetZoom = Math.min(w / (TILE_SIZE * 8.5), h / (TILE_SIZE * 10.5));
       zoom = Phaser.Math.Clamp(targetZoom, 0.7, 1.08);
-      this.cameras.main.setFollowOffset(0, -24);
+      this.cameras.main.setFollowOffset(0, 0);
     } else if (w < 1024) {
       // Tablet: balanced view of ~13-14 tiles
       const targetZoom = Math.min(w / (TILE_SIZE * 13.5), h / (TILE_SIZE * 10.5));
       zoom = Phaser.Math.Clamp(targetZoom, 0.85, 1.25);
-      this.cameras.main.setFollowOffset(0, -10);
+      this.cameras.main.setFollowOffset(0, 0);
     } else {
       // Laptop / Desktop / 4K: fit maze comfortably without stretching sprites
       const fitZoom = Math.min((w * 0.92) / worldW, (h * 0.88) / worldH);
